@@ -1,0 +1,80 @@
+#!/bin/bash
+# bf_precompact.sh — PreCompact hook (안전망, BRIEF 전용 모드)
+#
+# context 압축 직전에 실행된다.
+# BRIEF는 Claude만 작성 가능하므로 자동 생성할 수 없다.
+# 경고 메시지만 출력한다.
+
+# 한글 stdout 깨짐 방지
+export PYTHONIOENCODING=utf-8
+
+PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(pwd)}"
+
+# Python으로 상태 파일 탐색 + 상태 확인
+RESULT=$(BF_PROJECT_DIR="$PROJECT_DIR" python -c "
+import os, json, glob
+
+projectDir = os.environ.get('BF_PROJECT_DIR', '.')
+if projectDir.startswith('/') and len(projectDir) > 2 and projectDir[2] == '/':
+    projectDir = projectDir[1].upper() + ':' + projectDir[2:]
+
+pattern = os.path.join(projectDir, 'Docs', 'CM', 'Brief', '*', 'BF_STATE.json')
+for f in glob.glob(pattern):
+    try:
+        with open(f, encoding='utf-8') as fh:
+            d = json.load(fh)
+            if not d.get('active', False):
+                continue
+            saving = d.get('saving', False)
+            phase = d.get('phase', 1)
+            hasBrief = False
+            for p in d.get('phases', []):
+                if p.get('phase') == phase:
+                    hasBrief = p.get('files', {}).get('brief') is not None
+                    break
+            print(f'{f}|{saving}|{hasBrief}|{d.get(\"outputDir\",\"\")}|{phase}')
+            break
+    except:
+        pass
+" 2>/dev/null)
+
+if [ -z "$RESULT" ]; then
+  exit 0
+fi
+
+STATE_FILE=$(echo "$RESULT" | cut -d'|' -f1)
+SAVING=$(echo "$RESULT" | cut -d'|' -f2)
+HAS_BRIEF=$(echo "$RESULT" | cut -d'|' -f3)
+OUTPUT_DIR=$(echo "$RESULT" | cut -d'|' -f4)
+PHASE=$(echo "$RESULT" | cut -d'|' -f5)
+
+# saving=True이면 이미 저장 진행 중 → 스킵
+if [ "$SAVING" == "True" ]; then
+  exit 0
+fi
+
+# 이미 BRIEF 있으면 스킵
+if [ "$HAS_BRIEF" == "True" ]; then
+  exit 0
+fi
+
+# saving 플래그 설정
+BF_STATE_FILE="$STATE_FILE" python -c "
+import os, json
+stateFile = os.environ['BF_STATE_FILE']
+with open(stateFile, 'r+', encoding='utf-8') as f:
+    d = json.load(f)
+    d['saving'] = True
+    f.seek(0)
+    json.dump(d, f, indent=2, ensure_ascii=False)
+    f.truncate()
+" 2>/dev/null
+
+PHASE_DIR=$(printf "Phase_%02d" "$PHASE")
+
+cat <<EOF
+[BF 안전망] 자동 context 압축이 감지되었습니다. BRIEF가 작성되지 않았습니다.
+
+압축 후 즉시 BRIEF.md를 작성해주세요:
+경로: ${OUTPUT_DIR}/${PHASE_DIR}/BRIEF.md
+EOF
