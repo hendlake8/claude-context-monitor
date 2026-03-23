@@ -1,3 +1,7 @@
+[English](README.md) | [한국어](README.ko.md)
+
+[![License MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 # Claude Context Monitor
 
 **Claude Code의 대화 내용을 context 압축 전에 자동으로 저장합니다.**
@@ -176,6 +180,3 @@ Context Monitor는 REPORT, BRIEF 파일 생성 시 `/sc:document` ([SuperClaude]
 
 MIT
 
----
-
-[English README](README.md)

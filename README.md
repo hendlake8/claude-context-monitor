@@ -1,3 +1,7 @@
+[English](README.md) | [한국어](README.ko.md)
+
+[![License MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 # Claude Context Monitor
 
 **Automatically save your Claude Code conversations before context compaction loses them.**
@@ -176,6 +180,3 @@ Context Monitor can use `/sc:document` (from [SuperClaude](https://github.com/ni
 
 MIT
 
----
-
-[한국어 README](README.ko.md)
